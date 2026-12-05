@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arch Net Fix — 让 Arch 的下载重新飞起来</title>
+<meta name="description" content="Arch Net Fix 是一个为 Arch Linux 系发行版打造的图形化网络与 pacman 修复工具箱：换镜像、解锁 pacman、引入中科大源、启用 32 位仓库。GPL-3.0-or-later，AppImage 开箱即用。">
+<meta name="theme-color" content="#0a0e14">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23182231'/%3E%3Cpolyline points='14,43 27,30 36,39 50,21' fill='none' stroke='%234f8cff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='14' cy='43' r='3.2' fill='%23e8eef7'/%3E%3Ccircle cx='50' cy='21' r='3.2' fill='%23e8eef7'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e14;
+    --bg2:#0e141d;
+    --card:#131a24;
+    --card2:#161f2b;
+    --line:rgba(255,255,255,.075);
+    --line-strong:rgba(255,255,255,.13);
+    --ink:#e9eff8;
+    --sub:#8fa2b9;
+    --dim:#6b7d92;
+    --accent:#4f8cff;
+    --accent-2:#2f6fed;
+    --violet:#9d7cff;
+    --ok:#3ecf8e;
+    --warn:#f0a35e;
+    --radius:16px;
+    --mono:ui-monospace,"JetBrains Mono","Fira Code","Noto Sans Mono",Menlo,Consolas,monospace;
+    --sans:"Noto Sans CJK SC","Noto Sans SC",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:var(--sans);line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(900px 520px at 78% -8%,rgba(79,140,255,.20),transparent 62%),
+      radial-gradient(760px 480px at 8% 8%,rgba(157,124,255,.13),transparent 60%),
+      radial-gradient(900px 700px at 50% 108%,rgba(62,207,142,.07),transparent 65%);
+  }
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 26px;position:relative;z-index:1}
+  h1,h2,h3{line-height:1.25;letter-spacing:-.02em;margin:0}
+  p{margin:0}
+  .grad{
+    background:linear-gradient(102deg,#9dc2ff 0%,#4f8cff 42%,#9d7cff 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .eyebrow{
+    font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--accent);font-weight:700;
+  }
+
+  /* ---------------- nav ---------------- */
+  header.nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    background:rgba(10,14,20,.72);
+    border-bottom:1px solid transparent;
+    transition:border-color .3s,background .3s;
+  }
+  header.nav.scrolled{border-bottom-color:var(--line);background:rgba(10,14,20,.9)}
+  .nav-inner{display:flex;align-items:center;gap:14px;height:66px}
+  .brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:-.01em}
+  .brand svg{width:30px;height:30px;flex:none}
+  .brand span{font-size:15.5px}
+  .brand small{display:block;font-size:10.5px;font-weight:600;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;line-height:1}
+  .nav-links{display:flex;gap:26px;margin-left:auto;font-size:14px;color:var(--sub)}
+  .nav-links a{transition:color .2s}
+  .nav-links a:hover{color:var(--ink)}
+  .nav-cta{
+    margin-left:26px;font-size:13.5px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    padding:9px 18px;border-radius:10px;white-space:nowrap;
+    box-shadow:0 8px 24px -10px rgba(79,140,255,.9);
+    transition:transform .2s,box-shadow .2s;
+  }
+  .nav-cta:hover{transform:translateY(-1px);box-shadow:0 12px 28px -10px rgba(79,140,255,1)}
+
+  /* ---------------- hero ---------------- */
+  .hero{padding:74px 0 40px}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .badge{
+    display:inline-flex;align-items:center;gap:9px;
+    border:1px solid var(--line-strong);background:rgba(255,255,255,.03);
+    padding:6px 13px 6px 8px;border-radius:999px;
+    font-size:12.5px;color:var(--sub);font-weight:600;
+  }
+  .badge b{
+    background:rgba(79,140,255,.16);color:#a8c6ff;border-radius:999px;
+    padding:2px 9px;font-size:11.5px;letter-spacing:.02em;
+  }
+  h1.big{font-size:clamp(34px,4.6vw,58px);font-weight:800;margin:22px 0 0}
+  .lead{color:var(--sub);font-size:16.5px;margin-top:20px;max-width:38em}
+  .lead b{color:var(--ink);font-weight:700}
+  .cta-row{display:flex;gap:13px;flex-wrap:wrap;margin-top:32px}
+  .btn{
+    display:inline-flex;align-items:center;gap:9px;
+    padding:13px 24px;border-radius:12px;font-weight:700;font-size:14.5px;
+    transition:transform .2s,box-shadow .25s,background .2s,border-color .2s;
+  }
+  .btn-primary{
+    color:#fff;background:linear-gradient(135deg,#5b96ff,#2f6fed);
+    box-shadow:0 14px 34px -14px rgba(79,140,255,.95);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 18px 40px -14px rgba(79,140,255,1)}
+  .btn-ghost{border:1px solid var(--line-strong);color:var(--ink);background:rgba(255,255,255,.02)}
+  .btn-ghost:hover{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+  .btn svg{width:17px;height:17px}
+
+  .stats{display:flex;gap:30px;flex-wrap:wrap;margin-top:38px;padding-top:26px;border-top:1px solid var(--line)}
+  .stat b{display:block;font-size:23px;font-weight:800;letter-spacing:-.02em}
+  .stat span{font-size:12.5px;color:var(--dim);font-weight:600}
+
+  /* ---------------- 应用窗口预览 ---------------- */
+  .win{
+    background:#f3f5f8;border-radius:14px;overflow:hidden;
+    box-shadow:0 50px 90px -40px rgba(0,0,0,.95),0 0 0 1px rgba(255,255,255,.09);
+    color:#182231;font-size:12px;
+    transform:perspective(1400px) rotateY(-6deg) rotateX(2deg);
+    transition:transform .6s cubic-bezier(.2,.7,.2,1);
+  }
+  .win:hover{transform:perspective(1400px) rotateY(0) rotateX(0)}
+  .win-bar{display:flex;align-items:center;gap:7px;padding:9px 13px;background:#e4e8ee;border-bottom:1px solid #d7dce4}
+  .dot{width:9px;height:9px;border-radius:50%}
+  .dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+  .win-bar .name{margin-left:8px;font-size:11px;font-weight:700;color:#5c6b7c;letter-spacing:.04em}
+  .win-head{background:#182231;padding:13px 16px 14px}
+  .win-head .t{color:#fff;font-size:14.5px;font-weight:800;letter-spacing:-.01em}
+  .win-head .s{color:#93a6bb;font-size:10.5px;margin-top:2px}
+  .win-body{padding:12px 14px 10px;background:#f3f5f8}
+  .wchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .wchip{font-size:9.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:#eef2f7;color:#5c6b7c}
+  .wchip.ok{background:#e7f6ec;color:#15803d}
+  .wcard{
+    background:#fff;border:1px solid #dfe5ee;border-radius:9px;
+    padding:8px 11px;margin-bottom:7px;
+  }
+  .wcard b{display:block;font-size:11.5px;font-weight:800;color:#182231}
+  .wcard i{display:block;font-style:normal;font-size:9.5px;color:#7b8a9c;margin-top:2px}
+  .wcard:nth-child(3){border-color:#b9cff0;box-shadow:0 0 0 3px rgba(47,111,237,.08)}
+  .wlog{
+    background:#111a24;border-radius:9px;padding:9px 11px;margin-top:9px;
+    font-family:var(--mono);font-size:9.6px;line-height:1.7;color:#c6d5e4;
+  }
+  .wlog .p{color:#6ea3ff}
+  .wlog .dim{color:#7f90a4}
+  .wlog .ok{color:#4ade80}
+  .wfoot{display:flex;align-items:center;justify-content:space-between;margin-top:9px;font-size:10px;color:#7b8a9c}
+  .wfoot .right{display:flex;gap:5px}
+  .wbtn{background:#fff;border:1px solid #dfe5ee;border-radius:6px;padding:2px 8px;font-size:9.5px;font-weight:700;color:#182231}
+  .wbtn.q{color:#2f6fed;padding:2px 9px}
+  .hero-art{position:relative}
+  .float-tag{
+    position:absolute;font-size:11.5px;font-weight:700;
+    background:rgba(19,26,36,.92);border:1px solid var(--line-strong);
+    padding:6px 12px;border-radius:999px;color:#cfe0f7;
+    backdrop-filter:blur(6px);
+    box-shadow:0 12px 30px -16px rgba(0,0,0,.9);
+  }
+  .ft-1{top:-14px;right:16px;animation:bob 5s ease-in-out infinite}
+  .ft-2{bottom:-16px;left:-6px;color:#8fe3bd;border-color:rgba(62,207,142,.35);animation:bob 6.5s ease-in-out infinite .6s}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+  /* ---------------- 通用 section ---------------- */
+  section.blk{padding:84px 0}
+  .sec-head{max-width:44em;margin-bottom:44px}
+  .sec-head h2{font-size:clamp(26px,3.2vw,38px);font-weight:800;margin-top:14px}
+  .sec-head p{color:var(--sub);margin-top:14px;font-size:15.5px}
+
+  /* ---------------- 功能卡 ---------------- */
+  .fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+  .fcard{
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+    border:1px solid var(--line);border-radius:var(--radius);
+    padding:26px 26px 22px;
+    transition:transform .28s,border-color .28s,box-shadow .28s;
+    position:relative;overflow:hidden;
+  }
+  .fcard::after{
+    content:"";position:absolute;inset:0;border-radius:var(--radius);pointer-events:none;
+    background:radial-gradient(420px 160px at 12% 0%,rgba(79,140,255,.16),transparent 70%);
+    opacity:0;transition:opacity .3s;
+  }
+  .fcard:hover{transform:translateY(-5px);border-color:rgba(79,140,255,.42);box-shadow:0 26px 60px -34px rgba(79,140,255,.75)}
+  .fcard:hover::after{opacity:1}
+  .fcard .icon{
+    width:42px;height:42px;border-radius:11px;display:grid;place-items:center;
+    background:rgba(79,140,255,.13);border:1px solid rgba(79,140,255,.26);margin-bottom:16px;
+  }
+  .fcard .icon svg{width:21px;height:21px;stroke:#7fb0ff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .fcard h3{font-size:18px;font-weight:800}
+  .fcard p{color:var(--sub);font-size:14.2px;margin-top:9px}
+  .fcard code{
+    display:block;margin-top:15px;padding:10px 12px;border-radius:9px;
+    background:rgba(0,0,0,.34);border:1px solid var(--line);
+    font-family:var(--mono);font-size:11.6px;color:#a9c6f0;
+    overflow-x:auto;white-space:nowrap;
+  }
+  .fcard:nth-child(3) .icon{background:rgba(240,163,94,.12);border-color:rgba(240,163,94,.26)}
+  .fcard:nth-child(3) .icon svg{stroke:#f2b678}
+  .fcard:nth-child(4) .icon{background:rgba(62,207,142,.12);border-color:rgba(62,207,142,.26)}
+  .fcard:nth-child(4) .icon svg{stroke:#5fd8a0}
+
+  /* ---------------- 保险措施 ---------------- */
+  .safety-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:start}
+  .steps{list-style:none;margin:0;padding:0;position:relative}
+  .steps::before{
+    content:"";position:absolute;left:15px;top:12px;bottom:12px;width:2px;
+    background:linear-gradient(180deg,rgba(79,140,255,.65),rgba(157,124,255,.25),transparent);
+  }
+  .steps li{position:relative;padding:0 0 26px 50px}
+  .steps li:last-child{padding-bottom:0}
+  .steps .num{
+    position:absolute;left:0;top:2px;width:32px;height:32px;border-radius:50%;
+    display:grid;place-items:center;font-size:12.5px;font-weight:800;
+    background:var(--card2);border:1px solid var(--line-strong);color:#a8c6ff;
+  }
+  .steps h4{margin:0;font-size:15.5px;font-weight:800}
+  .steps p{color:var(--sub);font-size:13.8px;margin-top:5px}
+  .steps code{font-family:var(--mono);font-size:12.2px;color:#a9c6f0;background:rgba(0,0,0,.3);padding:1.5px 6px;border-radius:5px}
+
+  .panel{
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));
+    border:1px solid var(--line);border-radius:var(--radius);padding:26px;
+  }
+  .panel h4{margin:0 0 4px;font-size:14px;font-weight:800;letter-spacing:.01em}
+  .panel .hint{color:var(--dim);font-size:12.3px;margin-bottom:18px}
+  .kv{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-top:1px dashed rgba(255,255,255,.07);font-size:13px}
+  .kv:first-of-type{border-top:none}
+  .kv span{color:var(--sub)}
+  .kv b{font-weight:700;font-family:var(--mono);font-size:12.3px;text-align:right}
+  .kv b.ok{color:var(--ok)}
+  .kv b.warn{color:var(--warn)}
+  .pill-ok{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:700;font-size:12.5px}
+
+  /* ---------------- 小卡三连 ---------------- */
+  .tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .tcard{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;
+    transition:transform .25s,border-color .25s;
+  }
+  .tcard:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.2)}
+  .tcard .icon{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:rgba(157,124,255,.12);border:1px solid rgba(157,124,255,.25);margin-bottom:14px}
+  .tcard .icon svg{width:18px;height:18px;stroke:#b9a2ff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .tcard h3{font-size:15.5px;font-weight:800}
+  .tcard p{color:var(--sub);font-size:13.4px;margin-top:7px}
+
+  /* ---------------- 下载 ---------------- */
+  .dgrid{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:18px;align-items:stretch}
+  .dcard{
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));
+    border:1px solid var(--line);border-radius:var(--radius);padding:24px;
+    display:flex;flex-direction:column;transition:border-color .25s,transform .25s;
+  }
+  .dcard:hover{border-color:rgba(79,140,255,.4);transform:translateY(-3px)}
+  .dcard.main{border-color:rgba(79,140,255,.42);box-shadow:0 30px 70px -40px rgba(79,140,255,.8)}
+  .dcard .tag{font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+  .dcard h3{font-size:17px;font-weight:800;margin-top:9px}
+  .dcard .meta{color:var(--dim);font-size:12.3px;margin-top:4px}
+  .dcard p.desc{color:var(--sub);font-size:13.4px;margin-top:12px}
+  .dcard .dl{
+    margin-top:auto;padding-top:18px;
+  }
+  .dcard .btn{width:100%;justify-content:center}
+  .notice{
+    display:flex;gap:9px;align-items:flex-start;
+    background:rgba(240,163,94,.10);border:1px solid rgba(240,163,94,.38);
+    border-radius:10px;padding:11px 13px;margin-bottom:15px;
+    font-size:12.4px;line-height:1.65;color:#f0c795;
+  }
+  .notice b{color:#ffd9a8;white-space:nowrap}
+  .notice code{font-family:var(--mono);font-size:11.6px;background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px;color:#ffd9a8}
+  .mirror{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--dim);margin-top:10px}
+  .mirror svg{width:12px;height:12px;stroke:var(--dim);fill:none;stroke-width:2}
+  .pwd{display:flex;align-items:center;gap:8px;margin-top:11px;font-size:12px}
+  .pwd-label{color:var(--dim);font-weight:700;white-space:nowrap}
+  .pwd code{
+    font-family:var(--mono);font-size:12.5px;letter-spacing:.1em;color:#a9c6f0;
+    background:rgba(79,140,255,.12);border:1px solid rgba(79,140,255,.3);
+    border-radius:6px;padding:2px 9px;
+  }
+  .pwd-copy{
+    font-family:var(--sans);font-size:11px;font-weight:700;color:var(--sub);
+    background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;
+    padding:3px 10px;cursor:pointer;transition:.2s;
+  }
+  .pwd-copy:hover{color:#fff;background:rgba(79,140,255,.25);border-color:rgba(79,140,255,.5)}
+  .pwd-copy.done{color:#8fe3bd;border-color:rgba(62,207,142,.45);background:rgba(62,207,142,.12)}
+  .sha{margin-top:14px;font-family:var(--mono);font-size:10.4px;color:var(--dim);word-break:break-all;line-height:1.6}
+
+  .codebox{margin-top:26px;background:rgba(0,0,0,.42);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .codebox header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.025)}
+  .codebox header .t{font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.04em}
+  .copy{
+    margin-left:auto;font-size:11.5px;font-weight:700;color:var(--sub);
+    background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;
+    padding:4px 11px;cursor:pointer;transition:.2s;font-family:var(--sans);
+  }
+  .copy:hover{color:#fff;background:rgba(79,140,255,.25);border-color:rgba(79,140,255,.5)}
+  .codebox pre{margin:0;padding:16px 18px;overflow-x:auto;font-family:var(--mono);font-size:12.8px;line-height:1.9;color:#c9d6e5}
+  .codebox pre .c{color:#6b7d92}
+  .codebox pre .k{color:#7fb0ff}
+  .codebox pre .s{color:#8fe3bd}
+
+  /* ---------------- 兼容表 ---------------- */
+  table.compat{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  table.compat th,table.compat td{text-align:left;padding:13px 14px;border-bottom:1px solid var(--line)}
+  table.compat th{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:800}
+  table.compat td:first-child{font-weight:700}
+  table.compat td.code{font-family:var(--mono);font-size:12.3px;color:#a9c6f0}
+  .yes{color:var(--ok);font-weight:800}
+  .no{color:#ff7a7a;font-weight:800}
+  .compat-wrap{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:6px 20px 10px;overflow-x:auto}
+
+  /* ---------------- FAQ ---------------- */
+  .faq-list{display:grid;gap:12px}
+  details.qa{
+    background:var(--card);border:1px solid var(--line);border-radius:13px;
+    padding:0 20px;transition:border-color .25s,background .25s;
+  }
+  details.qa[open]{border-color:rgba(79,140,255,.38);background:var(--card2)}
+  details.qa summary{
+    cursor:pointer;list-style:none;padding:17px 0;font-weight:700;font-size:14.8px;
+    display:flex;align-items:center;gap:12px;
+  }
+  details.qa summary::-webkit-details-marker{display:none}
+  details.qa summary::before{
+    content:"+";flex:none;width:22px;height:22px;border-radius:7px;
+    display:grid;place-items:center;font-size:14px;font-weight:800;
+    background:rgba(79,140,255,.14);color:#9dc2ff;border:1px solid rgba(79,140,255,.3);
+    transition:transform .25s;
+  }
+  details.qa[open] summary::before{content:"–";transform:rotate(180deg)}
+  details.qa .a{color:var(--sub);font-size:14px;padding:0 0 19px 34px;margin-top:-2px}
+  details.qa .a code{font-family:var(--mono);font-size:12.4px;color:#a9c6f0;background:rgba(0,0,0,.34);padding:1.5px 6px;border-radius:5px}
+
+  /* ---------------- footer ---------------- */
+  footer{border-top:1px solid var(--line);padding:52px 0 46px;margin-top:30px;position:relative;z-index:1}
+  .foot-grid{display:flex;justify-content:space-between;gap:36px;flex-wrap:wrap}
+  .foot-brand{display:flex;gap:12px;align-items:flex-start;max-width:30em}
+  .foot-brand svg{width:34px;height:34px;flex:none}
+  .foot-brand b{font-size:14.5px}
+  .foot-brand p{color:var(--dim);font-size:12.8px;margin-top:6px}
+  .foot-links{display:flex;gap:52px;flex-wrap:wrap}
+  .foot-col h5{margin:0 0 12px;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+  .foot-col a{display:block;font-size:13.4px;color:var(--sub);padding:3px 0;transition:color .2s}
+  .foot-col a:hover{color:var(--ink)}
+  .legal{
+    margin-top:38px;padding-top:22px;border-top:1px solid var(--line);
+    color:var(--dim);font-size:12px;display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between;
+  }
+  .legal span{max-width:64em}
+
+  /* ---------------- reveal 动画 ---------------- */
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+
+  /* ---------------- 响应式 ---------------- */
+  @media (max-width:980px){
+    .hero-grid{grid-template-columns:1fr;gap:44px}
+    .win{transform:none}
+    .fgrid,.tgrid,.dgrid,.safety-grid{grid-template-columns:1fr}
+    .nav-links{display:none}
+    section.blk{padding:62px 0}
+    .hero{padding:52px 0 20px}
+  }
+  @media (max-width:560px){
+    .wrap{padding:0 18px}
+    .brand small{display:none}
+    .brand span{font-size:14.5px}
+    .nav-inner{gap:10px;height:60px}
+    .nav-cta{padding:8px 14px;font-size:12.5px;margin-left:auto}
+    .stats{gap:22px}
+    .stat b{font-size:20px}
+    .btn{padding:12px 18px;font-size:13.5px}
+    .legal{flex-direction:column;gap:10px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .reveal{opacity:1;transform:none;transition:none}
+    .float-tag{animation:none}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="2" y="2" width="60" height="60" rx="15" fill="#182231" stroke="rgba(255,255,255,.1)"/>
+        <polyline points="15,44 27,31 36,40 49,22" fill="none" stroke="#4f8cff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="15" cy="44" r="3.4" fill="#e9eff8"/>
+        <circle cx="49" cy="22" r="3.4" fill="#e9eff8"/>
+      </svg>
+      <span>Arch Net Fix<small>network &amp; pacman toolkit</small></span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features">功能</a>
+      <a href="#safety">保险措施</a>
+      <a href="#download">下载</a>
+      <a href="#compat">兼容性</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <a class="nav-cta" href="#download">获取 AppImage</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <div class="badge"><b>v1.1.1</b> · GPL-3.0-or-later · 自由软件</div>
+        <h1 class="big">让 Arch 的下载<br><span class="grad">重新飞起来</span></h1>
+        <p class="lead">
+          一个为 <b>Arch Linux 系发行版</b>量身打造的图形化小工具箱：
+          换镜像源、解锁 pacman、引入中科大源、启用 32 位仓库——
+          <b>四个按钮</b>，每一步都有备份、校验与自动回滚。
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="#download">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+            下载 AppImage · 11 MB
+          </a>
+          <a class="btn btn-ghost" href="#features">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M9 12h6"/></svg>
+            看看它能做什么
+          </a>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>11 MB</b><span>自带运行时，开箱即用</span></div>
+          <div class="stat"><b>4 项</b><span>一键修复能力</span></div>
+          <div class="stat"><b>5 种</b><span>界面语言</span></div>
+          <div class="stat"><b>0 依赖</b><span>无需安装 python-tk</span></div>
+        </div>
+      </div>
+
+      <div class="hero-art">
+        <div class="float-tag ft-1">X11 / Wayland 自动识别</div>
+        <div class="float-tag ft-2">已自动备份 pacman.conf ✓</div>
+        <div class="win" aria-hidden="true">
+          <div class="win-bar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="name">Arch Net Fix</span>
+          </div>
+          <div class="win-head">
+            <div class="t">Arch Net Fix</div>
+            <div class="s">适用于 Arch Linux 系发行版（Manjaro 除外）</div>
+          </div>
+          <div class="win-body">
+            <div class="wchips">
+              <span class="wchip ok">检测到系统：CachyOS</span>
+              <span class="wchip">会话：Wayland（XWayland）</span>
+            </div>
+            <div class="wcard"><b>修复软件下载变卡</b><i>reflector / cachyos-rate-mirrors 重建镜像列表</i></div>
+            <div class="wcard"><b>解锁 pacman</b><i>删除 db.lck；处于快照中会阻止</i></div>
+            <div class="wcard"><b>引入中国源</b><i>写入 [archlinuxcn]（USTC）并安装 keyring</i></div>
+            <div class="wcard"><b>允许安装 32 位软件</b><i>取消 [multilib] 关于 32 位仓库的注释</i></div>
+            <div class="wlog">
+              <div><span class="p">$</span> sudo reflector -p https -a 12 -c cn …</div>
+              <div class="dim">保险措施：刷新 pacman 数据库（pacman -Sy）</div>
+              <div class="ok">:: 软件仓库同步完成，已锁定 12 个镜像</div>
+            </div>
+            <div class="wfoot">
+              <span>已完成</span>
+              <span class="right"><span class="wbtn">设置</span><span class="wbtn q">?</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 功能 ============ -->
+  <section class="blk" id="features">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="eyebrow">Features</div>
+        <h2>四个按钮，解决四件烦心事</h2>
+        <p>不用记参数、不用翻 wiki。点下去，工具自己判断该对 Arch 做什么、对 CachyOS 做什么。</p>
+      </div>
+
+      <div class="fgrid">
+        <article class="fcard reveal">
+          <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 3.5 3.5L20 7"/><path d="M20 12V7h-5"/></svg></div>
+          <h3>修复软件下载变卡</h3>
+          <p>自动识别发行版：Arch 系调用 <b>reflector</b> 测速排序国内镜像，CachyOS 调用自带的 <b>cachyos-rate-mirrors</b>，写完立刻刷新数据库。</p>
+          <code>sudo reflector -p https -a 12 -c cn -v --sort rate --save …</code>
+        </article>
+
+        <article class="fcard reveal">
+          <div class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.4 10.5V7.6a3.6 3.6 0 017.2 0v2.9"/><path d="M12 14v2.6"/></svg></div>
+          <h3>解锁 pacman</h3>
+          <p>卡在“数据库被锁定”？先读 <b>findmnt</b> 确认根文件系统：发现 overlay（快照环境）就<b>直接拦住</b>，避免白改一场；安全时才删除 <b>db.lck</b>。</p>
+          <code>findmnt -no SOURCE,FSTYPE,OPTIONS /</code>
+        </article>
+
+        <article class="fcard reveal">
+          <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path d="M12 3.6c2.6 2.6 2.6 14.2 0 16.8"/><path d="M12 3.6c-2.6 2.6-2.6 14.2 0 16.8"/></svg></div>
+          <h3>引入中国源</h3>
+          <p>写入 <b>[archlinuxcn]</b> 段（中科大 USTC），再安装 <b>archlinuxcn-keyring</b> 完成签名验证；已有该段时只补缺失的 Server 行，不动你原有的源。</p>
+          <code>Server = https://mirrors.ustc.edu.cn/archlinuxcn/$arch</code>
+        </article>
+
+        <article class="fcard reveal">
+          <div class="icon"><svg viewBox="0 0 24 24"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4"/><path d="M9 8.6h3.2v6.8"/><path d="M9 15.4h6"/></svg></div>
+          <h3>允许安装 32 位软件</h3>
+          <p>找到 <b>[multilib]</b> 与紧随其后的 <b>Include</b> 两行，把注释去掉（幂等：已启用就只提示），之后就能装 lib32-* 与 Steam 一类的软件。</p>
+          <code>[multilib] · Include = /etc/pacman.d/mirrorlist</code>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 保险措施 ============ -->
+  <section class="blk" id="safety">
+    <div class="wrap safety-grid">
+      <div>
+        <div class="sec-head reveal" style="margin-bottom:30px">
+          <div class="eyebrow">Safety first</div>
+          <h2>动你的系统文件？<br>先把退路铺好</h2>
+          <p>会改 <code style="font-family:var(--mono);font-size:.92em;color:#a9c6f0">/etc/pacman.conf</code> 的功能，全部按这个顺序走。</p>
+        </div>
+        <ol class="steps reveal">
+          <li>
+            <span class="num">1</span>
+            <h4>先备份</h4>
+            <p>原文件复制为 <code>/etc/pacman.conf.arch-net-fix.bak</code>，权限与属主保持不变。</p>
+          </li>
+          <li>
+            <span class="num">2</span>
+            <h4>改内存、再落盘</h4>
+            <p>在内容改好之前不碰目标文件；写入用 <code>cp</code> 覆盖，保留原 inode 与权限。</p>
+          </li>
+          <li>
+            <span class="num">3</span>
+            <h4>用 pacman 当校验器</h4>
+            <p>写完后立刻 <code>pacman -Sy</code>：配置语法有错，pacman 会立刻报出来。</p>
+          </li>
+          <li>
+            <span class="num">4</span>
+            <h4>失败自动回滚</h4>
+            <p>校验不通过就把备份还原回去，并在日志与弹窗里写明发生了什么。</p>
+          </li>
+          <li>
+            <span class="num">5</span>
+            <h4>每一步之后刷新数据库</h4>
+            <p>每个步骤结束都跑一次 <code>sudo pacman -Sy</code>，日志里明确标注“保险措施”。</p>
+          </li>
+        </ol>
+      </div>
+
+      <div class="panel reveal">
+        <h4>一次典型操作会留下什么</h4>
+        <div class="hint">以「引入中国源」为例</div>
+        <div class="kv"><span>备份文件</span><b>/etc/pacman.conf.arch-net-fix.bak</b></div>
+        <div class="kv"><span>写入内容</span><b>[archlinuxcn] + USTC</b></div>
+        <div class="kv"><span>校验方式</span><b>pacman -Sy</b></div>
+        <div class="kv"><span>失败处理</span><b class="ok">自动回滚 ✓</b></div>
+        <div class="kv"><span>确认弹窗</span><b>改动前先问一次</b></div>
+        <div class="kv"><span>重复执行</span><b class="ok">幂等，不会重复写</b></div>
+        <div class="kv"><span>每步之后</span><b class="warn">pacman -Sy</b></div>
+        <p style="margin-top:18px;color:var(--dim);font-size:12.4px">
+          提示：单独使用 <code style="font-family:var(--mono);color:#a9c6f0">pacman -Sy</code> 属于“只刷数据库不升级包”，
+          Arch 官方不建议长期这样用。日常请定期 <code style="font-family:var(--mono);color:#a9c6f0">sudo pacman -Syu</code> 完整升级。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 三连 ============ -->
+  <section class="blk" style="padding-top:0">
+    <div class="wrap">
+      <div class="tgrid">
+        <article class="tcard reveal">
+          <div class="icon"><svg viewBox="0 0 24 24"><rect x="2.6" y="4" width="18.8" height="12.6" rx="2.2"/><path d="M8.6 20.4h6.8M12 16.6v3.8"/></svg></div>
+          <h3>Wayland / X11 智能识别</h3>
+          <p>读 <code style="font-family:var(--mono);font-size:.92em;color:#a9c6f0">XDG_SESSION_TYPE</code> 判断会话，界面右上角直接标出。纯 Wayland 没有 DISPLAY 时会自动寻找 XWayland，找不到才给提示。</p>
+        </article>
+        <article class="tcard reveal">
+          <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path d="M12 3.6c2.6 2.6 2.6 14.2 0 16.8"/></svg></div>
+          <h3>五种语言，即时切换</h3>
+          <p>中文、日本語、English、Русский、Italiano。在设置里换语言不用重启，界面当场重建，日志内容都保留着。</p>
+        </article>
+        <article class="tcard reveal">
+          <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.4v2.6M12 18v2.6M3.4 12h2.6M18 12h2.6M6 6l1.9 1.9M16.1 16.1 18 18M18 6l-1.9 1.9M7.9 16.1 6 18"/></svg></div>
+          <h3>高 DPI 也不糊</h3>
+          <p>缩放可自动（从 GDK_SCALE / GTK / Xft.dpi 推断）也可手动指定 100%–200%，KDE、GNOME 的高分屏下字体不会缩成一片蚂蚁。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 下载 ============ -->
+  <section class="blk" id="download">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="eyebrow">Get it</div>
+        <h2>立即获取</h2>
+        <p>三个下载都托管在 <b>蓝奏云</b>（作者没有 GitHub 账号）。<b>打开链接后要输入提取码</b>——每张卡片里都写了，点「复制」即可。AppImage 自带 Python 3.14 与 Tcl/Tk 8.6，<b>目标机器不用安装 python-tk</b>；N 卡 Wayland 渲染有问题就用源码包。</p>
+      </div>
+
+      <div class="dgrid">
+        <article class="dcard main reveal">
+          <div class="tag">AppImage · 推荐</div>
+          <h3>AppImage · 全功能</h3>
+          <div class="meta">arch-net-fix-1.1.1-x86_64.AppImage · 11 MB</div>
+          <p class="desc">单文件、免安装、免依赖。含 Python 解释器与完整 Tk 运行时，x86-64 桌面发行版直接双击运行。</p>
+          <div class="dl">
+            <a class="btn btn-primary" href="https://wwbie.lanzoue.com/iiWFe4gylwud" target="_blank" rel="noopener">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg>
+              下载 AppImage
+            </a>
+            <div class="pwd">
+              <span class="pwd-label">提取码</span>
+              <code>ebu2</code>
+              <button class="pwd-copy" type="button" data-pwd="ebu2">复制</button>
+            </div>
+            <div class="mirror">
+              <svg viewBox="0 0 24 24"><path d="M4 15.5a4 4 0 0 1 .9-7.9 5.5 5.5 0 0 1 10.5 1.2A3.6 3.6 0 0 1 19 15.5"/><path d="M12 12v7"/><path d="m9 16 3 3 3-3"/></svg>
+              蓝奏云分享
+            </div>
+            <div class="sha">SHA-256<br>037f3bdf4244c222bdcb139a800534b74a22134d5a0867a8667160767d9657e4</div>
+          </div>
+        </article>
+
+        <article class="dcard reveal">
+          <div class="tag">Source package</div>
+          <h3>源码包</h3>
+          <div class="meta">zip · 含 install.sh · 约 70 KB</div>
+          <div class="notice">
+            <b>⚠ 显卡提示</b>
+            <span>如果你不想用 AppImage，或者使用部分 NVIDIA 显卡（无法渲染 Wayland 窗口），请使用源码包，解压后运行 <code>install.sh</code>。</span>
+          </div>
+          <p class="desc">源码 + 图标 + <b>install.sh</b> + <b>build-appimage.sh</b> + PKGBUILD + 本页面。<code style="font-family:var(--mono);font-size:.92em;color:#a9c6f0">install.sh</code> 会自动装好 tk / reflector 依赖与桌面图标，也支持 <b>--user</b> 免 root 安装。</p>
+          <div class="dl">
+            <a class="btn btn-ghost" href="https://wwbie.lanzoue.com/ixzC94gylwve" target="_blank" rel="noopener">下载源码包</a>
+            <div class="pwd">
+              <span class="pwd-label">提取码</span>
+              <code>gbwo</code>
+              <button class="pwd-copy" type="button" data-pwd="gbwo">复制</button>
+            </div>
+            <div class="mirror">
+              <svg viewBox="0 0 24 24"><path d="M4 15.5a4 4 0 0 1 .9-7.9 5.5 5.5 0 0 1 10.5 1.2A3.6 3.6 0 0 1 19 15.5"/><path d="M12 12v7"/><path d="m9 16 3 3 3-3"/></svg>
+              蓝奏云分享
+            </div>
+          </div>
+        </article>
+
+        <article class="dcard reveal">
+          <div class="tag">Source code</div>
+          <h3>源代码</h3>
+          <div class="meta">单个 arch-net-fix.py · 约 2300 行</div>
+          <p class="desc">纯 Python + tkinter，不用任何第三方库。想看代码、做二次开发、或者自己拿去改，就下这个。<b>蓝奏云不能直接传 .py，所以已打包成 zip</b>，解压即是源码。</p>
+          <div class="dl">
+            <a class="btn btn-ghost" href="https://wwbie.lanzoue.com/ipNT04gym1tc" target="_blank" rel="noopener">下载源代码</a>
+            <div class="pwd">
+              <span class="pwd-label">提取码</span>
+              <code>3jgw</code>
+              <button class="pwd-copy" type="button" data-pwd="3jgw">复制</button>
+            </div>
+            <div class="mirror">
+              <svg viewBox="0 0 24 24"><path d="M4 15.5a4 4 0 0 1 .9-7.9 5.5 5.5 0 0 1 10.5 1.2A3.6 3.6 0 0 1 19 15.5"/><path d="M12 12v7"/><path d="m9 16 3 3 3-3"/></svg>
+              蓝奏云分享
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="codebox reveal" id="quickstart">
+        <header>
+          <span class="t">快速开始</span>
+          <button class="copy" type="button">复制</button>
+        </header>
+        <pre><span class="c"># 1) AppImage（推荐，最省事）</span>
+chmod +x arch-net-fix-1.1.1-x86_64.AppImage
+./arch-net-fix-1.1.1-x86_64.AppImage
+
+<span class="c"># 没有 FUSE 的环境可以这样绕过：</span>
+./arch-net-fix-1.1.1-x86_64.AppImage --appimage-extract-and-run
+
+<span class="c"># 2) 源码包（N 卡 Wayland 渲染异常 / 不想用 AppImage）</span>
+unzip arch-net-fix-1.1.1-src.zip
+cd arch-net-fix
+./install.sh              <span class="c"># 装到系统（自动处理 tk / reflector）</span>
+./install.sh --user       <span class="c"># 只装到 ~/.local，不用 root</span>
+arch-net-fix
+
+<span class="c"># 3) 不安装，直接跑源码（需要 python + tk）</span>
+sudo pacman -S <span class="k">tk</span> reflector
+python3 arch-net-fix.py
+
+<span class="c"># 4) 自己重建 AppImage</span>
+sudo pacman -S <span class="k">tk</span> squashfs-tools
+./build-appimage.sh</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 兼容性 ============ -->
+  <section class="blk" id="compat" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="eyebrow">Compatibility</div>
+        <h2>谁可以跑</h2>
+        <p>凡是 Arch Linux 系（pacman + reflector 家族）都能用；Manjaro 因为仓库结构不同，被明确排除。</p>
+      </div>
+      <div class="compat-wrap reveal">
+        <table class="compat">
+          <thead>
+            <tr><th>发行版</th><th>支持</th><th>下载修复走哪条路</th><th>备注</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Arch Linux</td><td class="yes">✓</td><td class="code">reflector -p https -a 12 -c cn</td><td>需安装 reflector</td></tr>
+            <tr><td>CachyOS</td><td class="yes">✓</td><td class="code">cachyos-rate-mirrors</td><td>用发行版自带脚本</td></tr>
+            <tr><td>EndeavourOS / Garuda / Artix</td><td class="yes">✓</td><td class="code">reflector</td><td>按 Arch 方式处理</td></tr>
+            <tr><td>其他 Arch 系</td><td class="yes">✓</td><td class="code">reflector</td><td>顶部会标注“可能不适用”</td></tr>
+            <tr><td>Manjaro</td><td class="no">✗</td><td class="code">—</td><td>检测到即提示不支持并退出</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="blk" id="faq" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="eyebrow">FAQ</div>
+        <h2>你可能想知道</h2>
+      </div>
+      <div class="faq-list">
+        <details class="qa reveal">
+          <summary>用 AppImage 还需要装 <code>tk</code> 吗？</summary>
+          <div class="a">不需要。AppImage 里已经打包了 Python 3.14.10 与 Tcl/Tk 8.6（含 <code>libtk8.6.so</code>、<code>libtcl8.6.so</code>、<code>libXss.so.1</code>）。只有直接跑 <code>arch-net-fix.py</code> 时才需要 <code>sudo pacman -S tk</code>。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>它会把我的系统弄坏吗？</summary>
+          <div class="a">所有改配置的动作都会先备份，再用 <code>pacman -Sy</code> 校验，校验失败自动回滚；改动前还会弹确认框。但软件是按 GPLv3 <b>不提供任何担保</b>发布的，请先读一次启动时的免责声明，重要数据自己留好备份。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>为什么每一步之后都跑 <code>pacman -Sy</code>？</summary>
+          <div class="a">这是需求里明确要求的“保险措施”，用来保证镜像表 / 源配置一改完，数据库立即跟上。需要知道的是：<code>-Sy</code> 只刷新数据库、不升级包，单独反复使用属于 Arch 不太推荐的 partial upgrade 用法，日常仍建议定期 <code>sudo pacman -Syu</code>。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>我在快照里，为什么“解锁 pacman”会被拦住？</summary>
+          <div class="a">因为工具会先执行 <code>findmnt -no SOURCE,FSTYPE,OPTIONS /</code>，如果根文件系统里出现 <code>overlay</code>，说明你正跑在 Limine / snapper 一类的快照里。此时删锁、改镜像都只写进快照，重启就没了——所以直接拦住并提示你重启进正常启动项。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>密码安全吗？会不会出现在命令里？</summary>
+          <div class="a">不会。密码走 <code>SUDO_ASKPASS</code> 机制：先写入 0700 临时目录里的 0600 文件，由 askpass 脚本交给 sudo，校验完立即删除。命令行参数和进程列表里都看不到明文。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>为什么只写中科大（USTC）源，没有清华源？</summary>
+          <div class="a">因为清华 TUNA 的 archlinuxcn 镜像近期不太稳定，1.1.1 起只写入中科大源。如果你的 <code>pacman.conf</code> 里已经有 <code>[archlinuxcn]</code> 段，工具不会重复追加，只会补齐缺失的 Server 行、然后安装 keyring。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>怎么彻底卸载、还原？</summary>
+          <div class="a">删掉配置目录 <code>~/.config/arch-net-fix</code>；想还原 pacman 配置就执行 <code>sudo cp -a /etc/pacman.conf.arch-net-fix.bak /etc/pacman.conf</code>，然后 <code>sudo pacman -Sy</code>。AppImage 是单文件，直接删除即可。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>界面语言怎么换？</summary>
+          <div class="a">主界面右下角「设置」里可以随时切换五种语言，即时生效；也可以直接删掉 <code>~/.config/arch-net-fix/config.json</code>，下次启动会重新走一遍免责声明与语言选择。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>为什么下载放在蓝奏云？提取码在哪？</summary>
+          <div class="a">作者没有 GitHub 账号，所以用蓝奏云分享三个文件：<b>AppImage</b>、<b>源码包</b>、<b>源代码</b>。点开分享链接后需要输入<b>提取码</b>——它就在「立即获取」每张卡片的按钮下面（<code>ebu2</code> / <code>gbwo</code> / <code>3jgw</code>），点旁边的「复制」即可。另外蓝奏云不接受 <code>.py</code> 直传，所以源代码那份打包成了 zip。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>NVIDIA 显卡在 Wayland 下窗口打不开 / 白屏 / 花屏怎么办？</summary>
+          <div class="a">这是 NVIDIA 驱动与 XWayland 的常见渲染问题，叠上 AppImage 的挂载层后更容易触发。三个办法：① 下 <b>源码包</b>，解压后 <code>./install.sh</code> 原生安装（不走 AppImage 运行时，这是最推荐的）；② 切到 X11 会话运行；③ 临时软件渲染试试：<code>LIBGL_ALWAYS_SOFTWARE=1 arch-net-fix</code>。</div>
+        </details>
+        <details class="qa reveal">
+          <summary>源码包里的 <code>install.sh</code> 到底做了什么？</summary>
+          <div class="a">检查 python3 / tkinter，缺 <code>tk</code> 就用 pacman 装上（Arch 系还会检查 reflector）；然后把程序、桌面菜单项、图标装到系统。不想动系统就用 <code>./install.sh --user</code> 装到 <code>~/.local</code>，完全不需要 root；卸载用 <code>./install.sh --uninstall</code>。</div>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="#182231" stroke="rgba(255,255,255,.1)"/>
+          <polyline points="15,44 27,31 36,40 49,22" fill="none" stroke="#4f8cff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="15" cy="44" r="3.4" fill="#e9eff8"/>
+          <circle cx="49" cy="22" r="3.4" fill="#e9eff8"/>
+        </svg>
+        <div>
+          <b>Arch Net Fix · v1.1.1</b>
+          <p>让 Arch 系发行版的下载、镜像与 pacman 少一点折腾。<br>遵循 GNU 通用公共许可证第 3 版（GPL-3.0-or-later）。</p>
+        </div>
+      </div>
+      <div class="foot-links">
+        <div class="foot-col">
+          <h5>文档</h5>
+          <a href="#features">功能一览</a>
+          <a href="#safety">保险措施</a>
+          <a href="#quickstart">快速开始</a>
+          <a href="#faq">常见问题</a>
+        </div>
+        <div class="foot-col">
+          <h5>许可证</h5>
+          <a href="https://www.gnu.org/licenses/gpl-3.0.txt" target="_blank" rel="noopener">GPLv3 全文</a>
+          <a href="#compat">兼容性</a>
+          <a href="#download">下载</a>
+        </div>
+      </div>
+    </div>
+    <div class="legal">
+      <span>下载托管在 <b>蓝奏云</b>（作者没有 GitHub 账号），三个按钮分别是 <b>AppImage</b>、<b>源码包</b>、<b>源代码</b>，提取码见各卡片。本页面是静态单页，可离线打开。</span>
+      <span>非 Arch Linux 官方项目 · 软件按“现状”提供，不附带任何担保</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* sticky nav 阴影 */
+  var nav = document.getElementById("nav");
+  function onScroll() {
+    if (window.scrollY > 12) nav.classList.add("scrolled");
+    else nav.classList.remove("scrolled");
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* 滚动淡入 */
+  var items = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
+    items.forEach(function (el, i) {
+      el.style.transitionDelay = (i % 4) * 70 + "ms";
+      io.observe(el);
+    });
+  } else {
+    items.forEach(function (el) { el.classList.add("in"); });
+  }
+
+  /* ---------- 复制：Clipboard API 优先，失败回退 execCommand ---------- */
+  function legacyCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function selectNode(el) {
+    try {
+      var r = document.createRange();
+      r.selectNodeContents(el);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    } catch (e) {}
+  }
+  function copyText(text, onDone, onFail) {
+    var legacy = function () { if (legacyCopy(text)) onDone(); else onFail(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onDone, legacy);
+    } else {
+      legacy();
+    }
+  }
+
+  /* 提取码复制 */
+  document.querySelectorAll(".pwd-copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var code = btn.getAttribute("data-pwd") || "";
+      copyText(code, function () {
+        btn.textContent = "已复制";
+        btn.classList.add("done");
+        setTimeout(function () {
+          btn.textContent = "复制";
+          btn.classList.remove("done");
+        }, 1600);
+      }, function () {
+        selectNode(btn.parentNode.querySelector("code"));
+        btn.textContent = "已选中，Ctrl+C";
+        setTimeout(function () { btn.textContent = "复制"; }, 2400);
+      });
+    });
+  });
+
+  /* 快速开始代码块复制 */
+  document.querySelectorAll(".codebox").forEach(function (box) {
+    var btn = box.querySelector(".copy");
+    var pre = box.querySelector("pre");
+    if (!btn || !pre) return;
+    btn.addEventListener("click", function () {
+      var label = btn.getAttribute("data-label") || "复制";
+      copyText(pre.innerText, function () {
+        btn.textContent = "已复制 ✓";
+        setTimeout(function () { btn.textContent = label; }, 1600);
+      }, function () {
+        selectNode(pre);
+        btn.textContent = "已选中，Ctrl+C";
+        setTimeout(function () { btn.textContent = label; }, 2400);
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

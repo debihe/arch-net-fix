@@ -18,7 +18,7 @@ arch-net-fix/
 
 已提供现成产物：**`arch-net-fix-1.1.1-x86_64.AppImage`（约 11 MB）**
 
-> 下载地址 （因为github下载太慢 所以我传到了蓝奏云一份）：
+> 下载地址（作者没有 GitHub 账号，托管在蓝奏云，需输入提取码）：
 > - AppImage：https://wwbie.lanzoue.com/iiWFe4gylwud 提取码 `ebu2`
 > - 源码包（zip）：https://wwbie.lanzoue.com/ixzC94gylwve 提取码 `gbwo`
 > - 源代码（zip，内含单个 .py）：https://wwbie.lanzoue.com/ipNT04gym1tc 提取码 `3jgw`

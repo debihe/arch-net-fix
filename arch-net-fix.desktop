@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Arch Net Fix
+Name[zh_CN]=Arch 网络修复工具
+Name[ja]=Arch ネットワーク修復ツール
+Name[ru]=Arch Net Fix
+Name[it]=Arch Net Fix
+GenericName=Mirror & pacman repair
+GenericName[zh_CN]=镜像与 pacman 修复
+Comment=Fix slow downloads and unlock pacman on Arch based distributions
+Comment[zh_CN]=修复软件下载变卡、解锁 pacman（适用于 Arch 系发行版）
+Comment[ja]=ダウンロード遅延の修復と pacman のロック解除（Arch 系）
+Comment[ru]=Исправление медленной загрузки и разблокировка pacman (Arch)
+Comment[it]=Ripara i download lenti e sblocca pacman (distro basate su Arch)
+Exec=arch-net-fix
+Icon=arch-net-fix
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;Utility;
+Keywords=arch;cachyos;pacman;mirror;reflector;mirrorlist;network;db.lck;
+Keywords[zh_CN]=arch;cachyos;pacman;镜像;镜像源;reflector;网络;解锁;
